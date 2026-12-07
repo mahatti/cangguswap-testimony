@@ -13,15 +13,10 @@ export function StarIcon({ filled, className = "" }: { filled: boolean; classNam
 }
 
 export function Stars({ rating, size = "h-4 w-4" }: { rating: number; size?: string }) {
-  const rounded = Math.round(rating);
   return (
-    <span
-      className="inline-flex gap-0.5 text-sunset"
-      role="img"
-      aria-label={`${rating.toFixed(1)} out of 5 stars`}
-    >
+    <span className="inline-flex gap-0.5 text-star" role="img" aria-label={`${rating} out of 5 stars`}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <StarIcon key={n} filled={n <= rounded} className={size} />
+        <StarIcon key={n} filled={n <= rating} className={size} />
       ))}
     </span>
   );

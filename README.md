@@ -1,11 +1,13 @@
 # CangguSwap Testimonials
 
-A testimonial page for CangguSwap. Visitors leave a **1–5 star rating**, a **written review** and an optional **photo**; reviews appear instantly with the average rating.
+Customer review links for CangguSwap orders, styled like [cangguswap.com](https://cangguswap.com).
 
-- **Next.js 16** (App Router, Server Actions)
-- **Cloudflare Workers** via [OpenNext for Cloudflare](https://opennext.js.org/cloudflare)
-- **Cloudflare D1** stores reviews (`migrations/`)
-- **Cloudflare R2** stores uploaded photos, served from `/api/images/<file>`
+- An **admin** signs in at `/admin`, creates a link for an order ID, and shares it (copy or WhatsApp).
+- The **customer** opens `https://<your-domain>/<order-id>` and leaves a **1–5 star rating**, a **written review** and an optional **photo**.
+- Each link accepts **one** review. Unknown order IDs show a "link isn't valid" page.
+- There is no public list of reviews. Reviews and photos are visible only in the admin page.
+
+Built with **Next.js 16** on **Cloudflare Workers** ([OpenNext](https://opennext.js.org/cloudflare)), **D1** for links and reviews, and **R2** for photos.
 
 ## Requirements
 
@@ -16,15 +18,14 @@ A testimonial page for CangguSwap. Visitors leave a **1–5 star rating**, a **w
 
 ```bash
 npm install
-npm run db:migrate:local   # creates the local D1 database in .wrangler/
-npm run dev                # http://localhost:3000, with local D1 + R2
+cp .dev.vars.example .dev.vars   # then set ADMIN_PASSWORD
+npm run db:migrate:local
+npm run dev                      # http://localhost:3000
 ```
 
-To test the real Workers runtime locally:
+Go to http://localhost:3000/admin, sign in with `ADMIN_PASSWORD`, and create a link.
 
-```bash
-npm run preview
-```
+To test on the real Workers runtime locally: `npm run preview`.
 
 ## First deploy
 
@@ -38,32 +39,42 @@ Copy the printed `database_id` into `wrangler.jsonc` (replace `REPLACE_WITH_YOUR
 ```bash
 npx wrangler r2 bucket create cangguswap-testimony-images
 npm run db:migrate:remote
+npx wrangler secret put ADMIN_PASSWORD   # choose a long password
 npm run deploy
 ```
 
+Run `npm run db:migrate:remote` again whenever a new file is added to `migrations/`.
+
 ### Deploy on every push (optional)
 
-In the Cloudflare dashboard → Workers & Pages → Create → Import a repository, choose this repo and set:
+Cloudflare dashboard → Workers & Pages → Create → Import a repository. Choose this repo and set:
 
 - Build command: `npx opennextjs-cloudflare build`
 - Deploy command: `npx opennextjs-cloudflare deploy`
+
+## Routes
+
+| Route | Who | What |
+| --- | --- | --- |
+| `/<order-id>` | Customer | Review form for that order (one review per link) |
+| `/admin` | Admin | Create, copy, share and delete links; read reviews and photos |
+| `/admin/login` | Admin | Password sign-in |
+| `/api/images/<file>` | Admin | Review photos from R2 |
+| `/` | Anyone | Short note pointing to cangguswap.com |
+
+Order IDs: 3–64 characters, letters, numbers, `-` and `_`. `admin` and `api` are reserved.
 
 ## Project layout
 
 | Path | What it does |
 | --- | --- |
-| `src/app/page.tsx` | Page layout: form + testimonials |
-| `src/components/ReviewForm.tsx` | Star picker, name, review text box, photo upload |
-| `src/components/ReviewList.tsx` | Average rating and review cards |
-| `src/app/actions.ts` | Server Action: validates input, saves photo to R2 and review to D1 |
-| `src/app/api/images/[key]/route.ts` | Serves photos from R2 |
-| `src/lib/reviews.ts` | D1 queries |
+| `src/app/[orderId]/page.tsx` | Customer review page |
+| `src/components/ReviewForm.tsx` | Stars, name, review text box, photo upload |
+| `src/app/actions.ts` | Saves a review (checks the link, stores photo in R2, review in D1) |
+| `src/app/admin/` | Admin pages and actions |
+| `src/lib/auth.ts` | Admin password check and signed session cookie |
+| `src/lib/reviews.ts` | D1 queries and order ID rules |
+| `src/components/SiteChrome.tsx` | Header, announcement bar, hero and footer in the cangguswap.com style |
 | `migrations/` | D1 schema |
-| `wrangler.jsonc` | Cloudflare bindings (`DB`, `IMAGES_BUCKET`) |
 
-After changing bindings in `wrangler.jsonc`, run `npm run cf-typegen`.
-
-## Notes
-
-- Reviews are published immediately. A hidden honeypot field filters simple bots; add moderation or Cloudflare Turnstile if spam becomes a problem.
-- Photos: JPG, PNG, WEBP or GIF, up to 5 MB.
+After changing bindings or secrets, run `npm run cf-typegen`.

@@ -1,17 +1,23 @@
 @import "tailwindcss";
 
+/* Colors and type follow cangguswap.com */
 @theme {
-  --color-ocean: #0f4c5c;
-  --color-ocean-700: #0b3a46;
-  --color-sunset: #f2a541;
-  --color-ink: #1f2a2e;
-  --color-sand-200: #efe6d6;
-  --color-sand-300: #ddd0b8;
-  --font-sans: var(--font-geist-sans);
-  --font-display: var(--font-fraunces);
+  --color-accent: #2ecc71;
+  --color-accent-hover: #27ae60;
+  --color-ink: #111827;
+  --color-muted: #6b7280;
+  --color-faint: #9ca3af;
+  --color-line: #e5e7eb;
+  --color-line-light: #f3f4f6;
+  --color-field: #f3f4f6;
+  --color-field-hover: #e5e7eb;
+  --color-surface: #f9fafb;
+  --color-star: #f5b301;
+  --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
 }
 
 body {
-  background: #faf6ef;
+  background: #fff;
   color: var(--color-ink);
 }

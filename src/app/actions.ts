@@ -1,7 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
-import { getEnv } from "@/lib/reviews";
+import { getEnv, getLink } from "@/lib/reviews";
 
 export type SubmitState = {
   ok: boolean;
@@ -21,9 +20,11 @@ export async function submitReview(
   _prev: SubmitState,
   formData: FormData,
 ): Promise<SubmitState> {
-  // Honeypot: real visitors never see or fill this field.
-  if (String(formData.get("website") ?? "").trim() !== "") {
-    return { ok: true, message: "Thank you for your review!" };
+  const orderId = String(formData.get("orderId") ?? "");
+  const link = await getLink(orderId);
+  if (!link) return { ok: false, message: "This review link is not valid." };
+  if (link.submitted_at) {
+    return { ok: false, message: "A review was already submitted for this order. Thank you!" };
   }
 
   const name = String(formData.get("name") ?? "").trim();
@@ -43,7 +44,7 @@ export async function submitReview(
   }
 
   if (Object.keys(errors).length > 0) {
-    return { ok: false, message: "Please fix the highlighted fields.", errors };
+    return { ok: false, message: "Please check the fields above.", errors };
   }
 
   const env = await getEnv();
@@ -53,22 +54,32 @@ export async function submitReview(
   if (file) {
     imageKey = `reviews/${id}.${IMAGE_TYPES[file.type]}`;
     await env.IMAGES_BUCKET.put(imageKey, await file.arrayBuffer(), {
-      httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000, immutable" },
+      httpMetadata: { contentType: file.type },
     });
   }
 
   try {
-    await env.DB.prepare(
-      "INSERT INTO reviews (id, name, rating, message, image_key) VALUES (?, ?, ?, ?, ?)",
-    )
-      .bind(id, name, rating, message, imageKey)
-      .run();
+    // The unique index on reviews.order_id stops a second review for the same order,
+    // even if two submissions race.
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO reviews (id, order_id, name, rating, message, image_key) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(id, link.order_id, name, rating, message, imageKey),
+      env.DB.prepare(
+        "UPDATE testimony_links SET submitted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE order_id = ?",
+      ).bind(link.order_id),
+    ]);
   } catch (err) {
     if (imageKey) await env.IMAGES_BUCKET.delete(imageKey);
-    console.error("Failed to save review", err);
-    return { ok: false, message: "Something went wrong saving your review. Please try again." };
+    const duplicate = String(err).includes("UNIQUE");
+    if (!duplicate) console.error("Failed to save review", err);
+    return {
+      ok: false,
+      message: duplicate
+        ? "A review was already submitted for this order. Thank you!"
+        : "Something went wrong saving your review. Please try again.",
+    };
   }
 
-  refresh();
-  return { ok: true, message: "Thank you! Your review is now live." };
+  return { ok: true, message: "Thank you for your review!" };
 }
