@@ -3,7 +3,7 @@
 Customer review links for CangguSwap orders, styled like [cangguswap.com](https://cangguswap.com).
 
 - An **admin** signs in at `/admin`, creates a link for an order ID, and shares it (copy or WhatsApp).
-- The **customer** opens `https://<your-domain>/<order-id>` and leaves a **1–5 star rating**, a **written review** and an optional **photo**.
+- The **customer** opens `https://<your-domain>/<order-id>` and leaves a **1–5 star rating**, a **written review** and an optional **photo** (JPG, PNG, HEIC, WEBP or any other photo format, up to 15 MB). HEIC is converted to JPEG and large photos are shrunk in the browser before upload.
 - Each link accepts **one** review. Unknown order IDs show a "link isn't valid" page.
 - There is no public list of reviews. Reviews and photos are visible only in the admin page.
 
