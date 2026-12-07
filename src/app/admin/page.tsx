@@ -19,6 +19,32 @@ function formatDate(iso: string) {
   });
 }
 
+function ReviewPhoto({ imageKey, name }: { imageKey: string; name: string }) {
+  const file = imageKey.replace(/^reviews\//, "");
+  const url = `/api/images/${file}`;
+  const ext = file.split(".").pop()!.toUpperCase();
+
+  if (!/\.(jpg|png|webp|gif|avif)$/.test(file)) {
+    return (
+      <a
+        href={url}
+        className="grid h-24 w-24 shrink-0 place-items-center rounded-xl border border-line bg-white text-center text-xs font-semibold text-muted hover:border-accent"
+      >
+        <span>
+          <span className="block text-2xl">🖼️</span>
+          {ext} · Download
+        </span>
+      </a>
+    );
+  }
+  return (
+    <a href={url} target="_blank" className="shrink-0">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={url} alt={`Photo from ${name}`} className="h-24 w-24 rounded-xl object-cover" />
+    </a>
+  );
+}
+
 export default async function AdminPage() {
   await requireAdmin();
 
@@ -118,16 +144,7 @@ export default async function AdminPage() {
 
                         {l.review_id && (
                           <div className="mt-4 flex gap-4 rounded-2xl bg-surface p-4">
-                            {l.image_key && (
-                              <a href={`/api/images/${l.image_key.replace(/^reviews\//, "")}`} target="_blank" className="shrink-0">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={`/api/images/${l.image_key.replace(/^reviews\//, "")}`}
-                                  alt={`Photo from ${l.name}`}
-                                  className="h-24 w-24 rounded-xl object-cover"
-                                />
-                              </a>
-                            )}
+                            {l.image_key && <ReviewPhoto imageKey={l.image_key} name={l.name ?? ""} />}
                             <div className="min-w-0">
                               <Stars rating={l.rating ?? 0} />
                               <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed">{l.message}</p>

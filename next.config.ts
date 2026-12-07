@@ -5,8 +5,8 @@ const nextConfig: NextConfig = {
   // cacheComponents is left off: OpenNext for Cloudflare doesn't fully support it yet.
   experimental: {
     serverActions: {
-      // Photos are capped at 5 MB in the action; leave room for the other fields.
-      bodySizeLimit: "6mb",
+      // Photos are capped at 15 MB in the action; leave room for the other fields.
+      bodySizeLimit: "16mb",
     },
   },
   turbopack: {

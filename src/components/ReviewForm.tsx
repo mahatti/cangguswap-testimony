@@ -2,12 +2,12 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { submitReview, type SubmitState } from "@/app/actions";
+import { isPhotoFile, MAX_UPLOAD_BYTES, preparePhoto } from "@/lib/prepare-photo";
 import { StarIcon } from "./Stars";
 
 const initialState: SubmitState = { ok: false, message: "" };
 const LABELS = ["Tap a star", "Poor", "Fair", "Good", "Great", "Excellent"];
 const MAX_CHARS = 1000;
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const box = "rounded-2xl bg-field px-4 py-3 transition focus-within:ring-2 focus-within:ring-accent/40";
 const label = "block text-[11px] font-semibold uppercase tracking-wider text-muted";
@@ -18,8 +18,18 @@ export function ReviewForm({ orderId }: { orderId: string }) {
   const [hover, setHover] = useState(0);
   const [chars, setChars] = useState(0);
   const [preview, setPreview] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const pickId = useRef(0);
+
+  // Send the prepared photo (converted/resized) instead of the raw file input.
+  function submit(formData: FormData) {
+    if (photo) formData.set("image", photo);
+    else formData.delete("image");
+    formAction(formData);
+  }
 
   useEffect(() => {
     return () => {
@@ -44,36 +54,43 @@ export function ReviewForm({ orderId }: { orderId: string }) {
   }
 
   function clearImage() {
+    pickId.current++;
     setPreview(null);
+    setPhoto(null);
+    setPreparing(false);
     setFileError(null);
     if (fileRef.current) fileRef.current.value = "";
   }
 
-  function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    setFileError(null);
-    if (!file) {
-      setPreview(null);
+    clearImage();
+    if (!file) return;
+    if (!isPhotoFile(file)) {
+      setFileError("Please choose a photo (JPG, PNG, HEIC, WEBP…).");
       return;
     }
-    if (!file.type.startsWith("image/")) {
-      setFileError("Please choose an image file.");
-      e.target.value = "";
+
+    const id = pickId.current;
+    setPreparing(true);
+    const prepared = await preparePhoto(file);
+    if (id !== pickId.current) return; // another photo was picked meanwhile
+    setPreparing(false);
+
+    if (prepared.file.size > MAX_UPLOAD_BYTES) {
+      setFileError("This photo is too large. Please choose one under 15 MB.");
+      if (fileRef.current) fileRef.current.value = "";
       return;
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setFileError("Photo must be 5 MB or smaller.");
-      e.target.value = "";
-      return;
-    }
-    setPreview(URL.createObjectURL(file));
+    setPhoto(prepared.file);
+    setPreview(prepared.previewUrl);
   }
 
   const shown = hover || rating;
   const errors = state.errors ?? {};
 
   return (
-    <form action={formAction} className="space-y-3" noValidate>
+    <form action={submit} className="space-y-3" noValidate>
       <input type="hidden" name="orderId" value={orderId} />
 
       {/* Star rating */}
@@ -149,10 +166,25 @@ export function ReviewForm({ orderId }: { orderId: string }) {
         <span className={label}>
           Photo <span className="normal-case tracking-normal text-faint">(optional)</span>
         </span>
-        {preview ? (
+        {preparing ? (
+          <div className="mt-2 flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-4 text-sm text-muted">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+            Preparing your photo…
+          </div>
+        ) : photo ? (
           <div className="relative mt-2 w-fit">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={preview} alt="Selected photo preview" className="h-36 w-auto rounded-xl object-cover" />
+            {preview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={preview} alt="Selected photo preview" className="h-36 w-auto rounded-xl object-cover" />
+            ) : (
+              <div className="flex items-center gap-3 rounded-xl border border-line bg-white py-3 pl-4 pr-10 text-sm">
+                <span className="text-xl">🖼️</span>
+                <span>
+                  <span className="block max-w-56 truncate font-semibold">{photo.name}</span>
+                  <span className="text-xs text-muted">Photo attached</span>
+                </span>
+              </div>
+            )}
             <button
               type="button"
               onClick={clearImage}
@@ -174,7 +206,7 @@ export function ReviewForm({ orderId }: { orderId: string }) {
             </span>
             <span className="text-sm">
               <span className="font-semibold">Upload a photo</span>
-              <span className="block text-xs text-muted">JPG, PNG, WEBP or GIF · up to 5 MB</span>
+              <span className="block text-xs text-muted">JPG, PNG, HEIC, WEBP or any photo</span>
             </span>
           </label>
         )}
@@ -183,7 +215,7 @@ export function ReviewForm({ orderId }: { orderId: string }) {
           id="image"
           name="image"
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
+          accept="image/*,.heic,.heif"
           onChange={onFileChange}
           className="sr-only"
         />
@@ -192,7 +224,7 @@ export function ReviewForm({ orderId }: { orderId: string }) {
 
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || preparing}
         className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-4 text-base font-semibold text-white transition hover:bg-accent-hover disabled:cursor-wait disabled:opacity-70"
       >
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

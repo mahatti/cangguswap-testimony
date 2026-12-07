@@ -8,13 +8,40 @@ export type SubmitState = {
   errors?: Partial<Record<"name" | "rating" | "message" | "image", string>>;
 };
 
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const IMAGE_TYPES: Record<string, string> = {
+// The browser converts HEIC and shrinks big photos first (src/lib/prepare-photo.ts),
+// so most uploads are small JPEGs. Anything it couldn't convert arrives as-is.
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+const EXT_BY_TYPE: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
   "image/gif": "gif",
+  "image/avif": "avif",
+  "image/heic": "heic",
+  "image/heif": "heif",
+  "image/bmp": "bmp",
+  "image/tiff": "tiff",
+  "image/jxl": "jxl",
 };
+const TYPE_BY_EXT: Record<string, string> = Object.fromEntries(
+  Object.entries(EXT_BY_TYPE).map(([type, ext]) => [ext, type]),
+);
+TYPE_BY_EXT.jpeg = "image/jpeg";
+TYPE_BY_EXT.tif = "image/tiff";
+TYPE_BY_EXT.dng = "image/x-adobe-dng";
+
+/** Works out a safe extension and content type, or null if it isn't a photo. */
+function photoInfo(file: File): { ext: string; type: string } | null {
+  if (file.type === "image/svg+xml") return null; // can carry scripts
+  const nameExt = /\.([a-z0-9]{2,5})$/i.exec(file.name)?.[1]?.toLowerCase();
+  if (file.type.startsWith("image/")) {
+    const ext = EXT_BY_TYPE[file.type] ?? (nameExt && TYPE_BY_EXT[nameExt] ? nameExt : "img");
+    return { ext, type: file.type };
+  }
+  // Some systems send HEIC etc. without a content type.
+  if (nameExt && TYPE_BY_EXT[nameExt]) return { ext: nameExt, type: TYPE_BY_EXT[nameExt] };
+  return null;
+}
 
 export async function submitReview(
   _prev: SubmitState,
@@ -38,9 +65,10 @@ export async function submitReview(
   if (message.length < 10 || message.length > 1000) errors.message = "Your review should be 10–1000 characters.";
 
   const file = image instanceof File && image.size > 0 ? image : null;
+  const photo = file ? photoInfo(file) : null;
   if (file) {
-    if (!IMAGE_TYPES[file.type]) errors.image = "Photo must be JPG, PNG, WEBP or GIF.";
-    else if (file.size > MAX_IMAGE_BYTES) errors.image = "Photo must be 5 MB or smaller.";
+    if (!photo) errors.image = "Please choose a photo (JPG, PNG, HEIC, WEBP…).";
+    else if (file.size > MAX_IMAGE_BYTES) errors.image = "This photo is too large. Please choose one under 15 MB.";
   }
 
   if (Object.keys(errors).length > 0) {
@@ -51,10 +79,10 @@ export async function submitReview(
   const id = crypto.randomUUID();
   let imageKey: string | null = null;
 
-  if (file) {
-    imageKey = `reviews/${id}.${IMAGE_TYPES[file.type]}`;
+  if (file && photo) {
+    imageKey = `reviews/${id}.${photo.ext}`;
     await env.IMAGES_BUCKET.put(imageKey, await file.arrayBuffer(), {
-      httpMetadata: { contentType: file.type },
+      httpMetadata: { contentType: photo.type },
     });
   }
 
