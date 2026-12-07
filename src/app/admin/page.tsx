@@ -89,8 +89,11 @@ export default async function AdminPage() {
                                   Reviewed
                                 </span>
                               ) : (
-                                <span className="rounded-full bg-field px-2.5 py-0.5 text-xs font-semibold text-muted">
-                                  Waiting
+                                <span
+                                  className="rounded-full bg-field px-2.5 py-0.5 text-xs font-semibold text-muted"
+                                  title="The customer hasn't submitted a review with this link yet"
+                                >
+                                  Awaiting review
                                 </span>
                               )}
                             </div>

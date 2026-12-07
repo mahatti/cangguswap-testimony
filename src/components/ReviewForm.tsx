@@ -118,7 +118,7 @@ export function ReviewForm({ orderId }: { orderId: string }) {
           type="text"
           maxLength={60}
           autoComplete="name"
-          placeholder="e.g. Putu"
+          placeholder="e.g. Sarah M."
           className="mt-1 w-full bg-transparent text-base font-medium outline-none placeholder:text-faint"
         />
       </div>
@@ -138,7 +138,7 @@ export function ReviewForm({ orderId }: { orderId: string }) {
           rows={5}
           maxLength={MAX_CHARS}
           onChange={(e) => setChars(e.target.value.length)}
-          placeholder="How did the swap go? Delivery, rate, the team…"
+          placeholder="e.g. The courier came to my villa within an hour and waited while I counted the cash. Better rate than the money changers in town."
           className="mt-1 w-full resize-y bg-transparent text-base outline-none placeholder:text-faint"
         />
       </div>

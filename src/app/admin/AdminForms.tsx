@@ -46,7 +46,7 @@ export function CreateLinkForm({ baseUrl }: { baseUrl: string }) {
           required
           maxLength={64}
           pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,63}"
-          placeholder="e.g. CS-20261207-001"
+          placeholder="e.g. 1048"
           className={input}
         />
       </div>
@@ -54,7 +54,7 @@ export function CreateLinkForm({ baseUrl }: { baseUrl: string }) {
         <label htmlFor="customerName" className={label}>
           Customer <span className="normal-case tracking-normal text-faint">(optional, only you see it)</span>
         </label>
-        <input id="customerName" name="customerName" maxLength={80} placeholder="e.g. John, Berawa villa" className={input} />
+        <input id="customerName" name="customerName" maxLength={80} placeholder="e.g. Sarah, villa in Pererenan" className={input} />
       </div>
       <button
         disabled={pending}
