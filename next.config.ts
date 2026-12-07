@@ -1,9 +1,14 @@
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // cacheComponents is left off: OpenNext for Cloudflare doesn't fully support it yet.
+  experimental: {
+    serverActions: {
+      // Photos are capped at 5 MB in the action; leave room for the other fields.
+      bodySizeLimit: "6mb",
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -15,3 +20,6 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+// Gives `next dev` access to the D1 and R2 bindings from wrangler.jsonc.
+initOpenNextCloudflareForDev();
